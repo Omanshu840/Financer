@@ -30,14 +30,19 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:shared
+      - name: Check configuration
+        run: |
+          test -n "$PROJECT_REF" || { echo "Missing SUPABASE_PROJECT_REF" >&2; exit 1; }
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "Missing SUPABASE_ACCESS_TOKEN" >&2; exit 1; }
+          test -n "$SUPABASE_DB_PASSWORD" || { echo "Missing SUPABASE_DB_PASSWORD" >&2; exit 1; }
       - name: Link project
-        run: npx supabase link --project-ref "$PROJECT_REF"
+        run: npx supabase link --project-ref "$PROJECT_REF" --yes
       - name: Apply backward-compatible migrations
-        run: npx supabase db push
+        run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Deploy Edge Functions
         run: |
-          npx supabase functions deploy ingest-message --no-verify-jwt
-          npx supabase functions deploy reprocess-message
+          npx supabase functions deploy ingest-message --no-verify-jwt --yes
+          npx supabase functions deploy reprocess-message --yes
       - name: Backend smoke test (unauthenticated ingest must be rejected)
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/ingest-message" -H 'Content-Type: application/json' -d '{}')
