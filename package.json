@@ -1,0 +1,24 @@
+{
+  "name": "finance-tracker",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "pnpm --filter app dev",
+    "build": "pnpm --filter app build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "sync:shared": "node scripts/sync-shared.mjs",
+    "check:shared": "node scripts/sync-shared.mjs --check",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "functions:serve": "pnpm sync:shared && supabase functions serve --env-file supabase/functions/.env.local",
+    "check:artifacts": "node scripts/check-artifacts.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "supabase": "3.2.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  }
+}

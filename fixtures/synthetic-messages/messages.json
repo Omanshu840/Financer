@@ -1,0 +1,303 @@
+{
+  "_comment": "SYNTHETIC fixtures only. Never commit real SMS. Names, numbers, and references are fabricated.",
+  "timeZone": "Asia/Kolkata",
+  "capturedAt": "2026-03-10T09:00:00+05:30",
+  "cases": [
+    {
+      "name": "successful bank debit (UPI)",
+      "sender": "AX-DEMOBK-S",
+      "message": "Rs.450.00 debited from A/c XX1234 on 09-03-26 to VPA swiggy@demobank. UPI Ref No 600012345678. Not you? Call 1800000000",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "expense",
+        "amount": "45000",
+        "currency": "INR",
+        "precision": "date_only",
+        "confidence": "high",
+        "account": "1234",
+        "merchantIncludes": "swiggy@demobank",
+        "hasReference": true
+      }
+    },
+    {
+      "name": "successful credit card spend with exact time",
+      "sender": "VM-DEMOCC",
+      "message": "INR 1,299.00 spent on your Demo Bank Credit Card XX9876 at AMAZON on 2026-03-09 18:42:10. Avl Limit: INR 54,321.00",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "expense",
+        "amount": "129900",
+        "precision": "exact",
+        "confidence": "high",
+        "account": "9876",
+        "merchantIncludes": "AMAZON",
+        "occurredAt": "2026-03-09T13:12:10.000Z"
+      }
+    },
+    {
+      "name": "balance larger than transaction amount",
+      "sender": "AD-DEMOBK",
+      "message": "Rs 250.00 debited from your account XX1234 on 08-03-2026. Avl Bal Rs 98,765.43. UPI Ref 600099998888",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "expense",
+        "amount": "25000",
+        "confidence": "high",
+        "sanitizedExcludes": "98,765.43"
+      }
+    },
+    {
+      "name": "successful salary credit",
+      "sender": "AX-DEMOBK",
+      "message": "Rs 85,000.00 credited to your A/c XX1234 on 01-03-26 towards SALARY MAR. Avl Bal Rs 1,23,456.00",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "income",
+        "amount": "8500000",
+        "confidence": "high"
+      }
+    },
+    {
+      "name": "generic credit without clear type goes to review",
+      "sender": "AX-DEMOBK",
+      "message": "A/c XX1234 credited with Rs 1,500.00 on 05-03-26 by IMPS. Ref 601234567890",
+      "expect": {
+        "disposition": "review",
+        "amount": "150000",
+        "reasons": [
+          "event_kind_unclear"
+        ]
+      }
+    },
+    {
+      "name": "failed payment is ignored",
+      "sender": "AX-DEMOBK",
+      "message": "Your payment of Rs 799.00 to Zomato has failed. Any amount debited will be refunded in 5-7 days.",
+      "expect": {
+        "disposition": "ignored",
+        "ignoredReason": "payment_failed"
+      }
+    },
+    {
+      "name": "pending payment is not confirmed",
+      "sender": "AX-DEMOPAY",
+      "message": "Payment of Rs 2,000.00 to CRED initiated from A/c XX1234. It is being processed.",
+      "expect": {
+        "disposition": "review",
+        "reasons": [
+          "payment_pending"
+        ]
+      }
+    },
+    {
+      "name": "order without confirmed payment",
+      "sender": "JD-DEMOSHOP",
+      "message": "Your order #ORD123 for Rs 649 has been placed successfully. We will notify you once it ships.",
+      "expect": {
+        "disposition": "review",
+        "confidence": "low",
+        "reasons": [
+          "order_without_payment_confirmation"
+        ]
+      }
+    },
+    {
+      "name": "credit card repayment is a transfer",
+      "sender": "VM-DEMOCC",
+      "message": "Payment of Rs 15,000.00 has been received on your Demo Bank Credit Card XX9876 on 07-03-26. Thank you.",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "transfer",
+        "amount": "1500000",
+        "confidence": "high"
+      }
+    },
+    {
+      "name": "ambiguous debit to CRED goes to review",
+      "sender": "AX-DEMOBK",
+      "message": "Rs 5,000.00 debited from A/c XX1234 on 06-03-26 to CRED. UPI Ref 600077776666",
+      "expect": {
+        "disposition": "review",
+        "kind": "expense",
+        "reasons": [
+          "cred_purpose_unknown"
+        ]
+      }
+    },
+    {
+      "name": "cashback needs review",
+      "sender": "AX-DEMOBK",
+      "message": "Cashback of Rs 50.00 has been credited to your A/c XX1234 on 06-03-26.",
+      "expect": {
+        "disposition": "review",
+        "kind": "refund",
+        "amount": "5000",
+        "reasons": [
+          "cashback_needs_review"
+        ]
+      }
+    },
+    {
+      "name": "partial refund credited",
+      "sender": "AX-DEMOBK",
+      "message": "Refund of Rs 120.00 from FLIPKART has been credited to your A/c XX1234 on 07-03-26. Ref 600055554444",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "refund",
+        "amount": "12000",
+        "confidence": "high"
+      }
+    },
+    {
+      "name": "several amounts in one message",
+      "sender": "AX-DEMOBK",
+      "message": "Rs 300.00 debited from A/c XX1234 on 06-03-26 for order of Rs 350.00 with discount Rs 50.00. UPI Ref 600011112222",
+      "expect": {
+        "disposition": "review",
+        "reasons": [
+          "multiple_amounts"
+        ]
+      }
+    },
+    {
+      "name": "OTP message rejected",
+      "sender": "AX-DEMOBK",
+      "message": "482913 is your OTP for txn of Rs 1,299.00 at AMAZON on card XX9876. Valid for 10 mins. Do not share it with anyone.",
+      "expect": {
+        "disposition": "rejected",
+        "ignoredReason": "credential_message",
+        "sanitizedNull": true
+      }
+    },
+    {
+      "name": "OTP keyword-first rejected",
+      "sender": "AX-DEMOBK",
+      "message": "Your one time password is 77310 for login. Never share it.",
+      "expect": {
+        "disposition": "rejected"
+      }
+    },
+    {
+      "name": "debit with OTP warning is NOT rejected",
+      "sender": "AX-DEMOBK",
+      "message": "Rs.99.00 debited from A/c XX1234 on 09-03-26 to VPA zepto@demobank. UPI Ref 600033332222. Never share OTP/PIN with anyone.",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "expense",
+        "amount": "9900"
+      }
+    },
+    {
+      "name": "unknown merchant still confirmed but flagged",
+      "sender": "AX-DEMOBK",
+      "message": "Rs 80.00 debited from A/c XX1234 on 09-03-26. UPI Ref 600044443333",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "expense",
+        "flags": [
+          "merchant_unknown"
+        ]
+      }
+    },
+    {
+      "name": "unknown account",
+      "sender": "DEMOPAY",
+      "message": "You paid Rs 120.00 to Demo Cafe via UPI. Ref 600066665555",
+      "expect": {
+        "disposition": "confirmed",
+        "kind": "expense",
+        "amount": "12000",
+        "flags": [
+          "account_unknown"
+        ]
+      }
+    },
+    {
+      "name": "currency ambiguity",
+      "sender": "VM-DEMOCC",
+      "message": "Txn of USD 20.00 (INR 1,700.00) on your card XX9876 at DEMOSTREAM debited.",
+      "expect": {
+        "disposition": "review",
+        "reasons": [
+          "currency_ambiguous"
+        ],
+        "merchantIncludes": "DEMOSTREAM"
+      }
+    },
+    {
+      "name": "missing sender uses rule label",
+      "sender": null,
+      "senderRuleLabel": "Demo Bank alerts",
+      "message": "Rs 60.00 debited from A/c XX1234 on 09-03-26 to VPA demo@bank. UPI Ref 600088887777",
+      "expect": {
+        "disposition": "confirmed",
+        "institution": "Demo Bank alerts"
+      }
+    },
+    {
+      "name": "missing message timestamp falls back to capture time",
+      "sender": "DEMOPAY",
+      "message": "You paid Rs 45.00 to Demo Tea Stall. Ref 600010101010",
+      "expect": {
+        "disposition": "confirmed",
+        "precision": "received_fallback",
+        "flags": [
+          "date_from_capture_time"
+        ]
+      }
+    },
+    {
+      "name": "message time used when no date in text",
+      "sender": "DEMOPAY",
+      "messageTime": "2026-03-10T08:15:00+05:30",
+      "message": "You paid Rs 45.00 to Demo Tea Stall. Ref 600010101011",
+      "expect": {
+        "disposition": "confirmed",
+        "precision": "exact",
+        "occurredAt": "2026-03-10T02:45:00.000Z"
+      }
+    },
+    {
+      "name": "malformed unicode is repaired",
+      "sender": "AX-DEMOBK",
+      "message":  "Rs 10.00 debited from A/c XX1234 on 09-03-26 \ud800 to VPA demo@bank\u0000. UPI Ref 600020202020",
+      "expect": { "disposition": "confirmed", "amount": "1000" }
+    },
+    {
+      "name": "future date goes to review",
+      "sender": "AX-DEMOBK",
+      "message": "Rs 500.00 debited from A/c XX1234 on 25-03-26 to VPA demo@bank. UPI Ref 600030303030",
+      "expect": { "disposition": "review", "reasons": ["future_date"] }
+    },
+    {
+      "name": "invalid calendar date is not trusted",
+      "sender": "AX-DEMOBK",
+      "message": "Rs 500.00 debited from A/c XX1234 on 31-02-26 to VPA demo@bank. UPI Ref 600040404040",
+      "expect": { "precision": "received_fallback" }
+    },
+    {
+      "name": "promotional message ignored",
+      "sender": "VK-DEMOSHOP",
+      "message": "Big sale! Flat 50% off on groceries. Use coupon SAVE50. Shop now!",
+      "expect": { "disposition": "ignored", "ignoredReason": "promotional" }
+    },
+    {
+      "name": "delivery update ignored",
+      "sender": "VK-DEMOSHOP",
+      "message": "Your package is out for delivery and will arrive today.",
+      "expect": { "disposition": "ignored", "ignoredReason": "delivery_update" }
+    },
+    {
+      "name": "bill reminder ignored",
+      "sender": "VM-DEMOCC",
+      "message": "Your Demo Bank Credit Card XX9876 statement is generated. Total amount due Rs 12,000.00 is due on 20-03-26.",
+      "expect": { "disposition": "ignored", "ignoredReason": "informational" }
+    },
+    {
+      "name": "full card number masked in sanitized text",
+      "sender": "VM-DEMOCC",
+      "message": "INR 500.00 spent on your card 4111 1111 1111 1234 at DEMOSTORE on 2026-03-09 10:00.",
+      "expect": { "disposition": "confirmed", "sanitizedExcludes": "4111 1111", "sanitizedIncludes": "XX1234" }
+    }
+  ]
+}

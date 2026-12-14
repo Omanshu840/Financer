@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env.development.local
+.env.production.local
+.env.local
+*.local
+supabase/.branches
+supabase/.temp
+supabase/functions/.env.local
+coverage/
+.DS_Store
+playwright-report/
+test-results/
+.shortcut-build.unsigned.plist
+.shortcut-build.unsigned.shortcut
+UI-Reference/

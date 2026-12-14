@@ -1,0 +1,59 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Pull requests never receive production credentials.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm -r typecheck
+      - name: Parser + domain unit tests
+        run: pnpm --filter @ft/domain --filter @ft/message-parser --filter app test
+      - name: Edge Functions use the current shared parser
+        run: pnpm check:shared
+
+      - name: Start ephemeral local Supabase
+        run: npx supabase start -x imgproxy,storage-api,realtime,logflare,vector,supavisor,studio
+      - name: RLS, database and Edge Function integration tests
+        run: pnpm --filter @ft/backend-tests test:db
+
+      - name: Write local test env for the browser smoke tests
+        run: |
+          KEY=$(npx supabase status -o json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).PUBLISHABLE_KEY))')
+          printf 'VITE_APP_ENV=local\nVITE_SUPABASE_URL=http://127.0.0.1:54321\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\nVITE_APP_BASE_PATH=/\nVITE_ENABLE_PERSISTENT_CACHE=false\n' "$KEY" > app/.env.development.local
+      - name: Browser smoke tests (WebKit, iPhone profile)
+        run: |
+          pnpm --filter app exec playwright install --with-deps webkit
+          pnpm --filter app e2e
+
+      - name: Production build with placeholder public config
+        env:
+          VITE_APP_ENV: production
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+          VITE_APP_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_ENABLE_PERSISTENT_CACHE: 'false'
+          VITE_BUILD_ID: ${{ github.sha }}
+        run: pnpm --filter app build
+      - name: Production artifacts contain no local config or secrets
+        run: node scripts/check-artifacts.mjs app/dist
+
+      - name: Secret scanning
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

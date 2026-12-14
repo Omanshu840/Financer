@@ -1,0 +1,76 @@
+name: Deploy
+# Manual, approval-gated production release (TRD §20.3).
+# Configure the "production" environment with required reviewers.
+on:
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: Apply migrations and deploy Edge Functions
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: { group: production, cancel-in-progress: false }
+
+jobs:
+  backend:
+    if: ${{ inputs.backend }}
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:shared
+      - name: Link project
+        run: npx supabase link --project-ref "$PROJECT_REF"
+      - name: Apply backward-compatible migrations
+        run: npx supabase db push
+      - name: Deploy Edge Functions
+        run: |
+          npx supabase functions deploy ingest-message --no-verify-jwt
+          npx supabase functions deploy reprocess-message
+      - name: Backend smoke test (unauthenticated ingest must be rejected)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/ingest-message" -H 'Content-Type: application/json' -d '{}')
+          test "$code" = "401"
+
+  frontend:
+    needs: [backend]
+    if: ${{ always() && (needs.backend.result == 'success' || needs.backend.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Build with hosted public configuration
+        env:
+          VITE_APP_ENV: production
+          VITE_SUPABASE_URL: https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VITE_APP_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_ENABLE_PERSISTENT_CACHE: 'false'
+          VITE_BUILD_ID: ${{ github.sha }}
+        run: pnpm --filter app build
+      - run: node scripts/check-artifacts.mjs app/dist
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: app/dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4
