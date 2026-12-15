@@ -96,21 +96,17 @@ Deno.serve(async (req) => {
     return reply(415, { error: 'unsupported_media_type' });
   }
 
-  let stage = 'authenticate';
-
   try {
     // 1. Authenticate before any expensive work.
     const token = await authenticate(req.headers.get('X-Ingest-Token'));
     if (!token) return reply(401, { error: 'invalid_token' }, { outcome: 'auth_failed' });
 
     // 2. Limits (shared persisted state).
-    stage = 'rate_limit';
     const rate = await admin.rpc<string>('svc_rate_limit', {
       p_token_id: token.id, p_per_minute: PER_MINUTE, p_per_day: PER_DAY,
     });
     if (rate !== 'ok') return reply(429, { error: rate }, { outcome: 'rate_limited' });
 
-    stage = 'read_validate';
     const text = await readLimited(req, MAX_BODY_BYTES);
     if (text === null) return reply(413, { error: 'payload_too_large' });
 
@@ -131,7 +127,6 @@ Deno.serve(async (req) => {
     if (body.device_id !== token.device_id) return reply(401, { error: 'device_mismatch' }, { outcome: 'auth_failed' });
 
     // 3. Retry identity.
-    stage = 'idempotency';
     const payload_hash = await sha256Hex(canonicalJson(body));
     const prior = await admin.rpc<Array<{ user_id: string; payload_hash: string; stored_response: Record<string, unknown> }>>(
       'svc_get_delivery', { p_device_id: body.device_id, p_client_event_id: body.client_event_id });
@@ -144,7 +139,6 @@ Deno.serve(async (req) => {
     }
 
     // 4. User context.
-    stage = 'user_context';
     const uid = encodeURIComponent(token.user_id);
     const [profiles, aliases, merchants, categories] = await Promise.all([
       admin.select<{ reporting_timezone: string; default_currency: string; retain_message_text: boolean }>(
@@ -160,7 +154,6 @@ Deno.serve(async (req) => {
     const tz = profile.reporting_timezone;
 
     // 5. Parse (sanitize → OTP reject → extract → classify → confidence).
-    stage = 'parse';
     const result: ParseResult = await parseMessage({
       text: body.message,
       sender: body.sender ?? null,
@@ -172,7 +165,6 @@ Deno.serve(async (req) => {
     });
 
     // 6. Merchant resolution + platform policy.
-    stage = 'merchant_dedupe';
     const match = matchMerchant(result.merchant_candidates, aliases);
     const merchant = match ? merchants.find((m) => m.id === match.merchant_id) : undefined;
     let disposition = result.disposition;
@@ -232,24 +224,17 @@ Deno.serve(async (req) => {
     };
 
     // 7. Atomic commit; receipt only after durable write.
-    stage = 'commit';
     const res = await admin.rpc<{ http_status: number; receipt?: Record<string, unknown>; error?: string }>(
       'svc_ingest_commit', { p: commit });
-    if (res.http_status >= 500) {
-      console.error(JSON.stringify({ request_id, stage, db_status: res.http_status, error: res.error ?? null }));
-    }
     if (res.http_status === 409) return reply(409, { error: res.error ?? 'conflict' }, { outcome: 'conflict' });
-    return reply(res.http_status, { ...res.receipt, client_event_id: body.client_event_id }, {
+    return reply(res.http_status, { ...res.receipt!, client_event_id: body.client_event_id }, {
       outcome: res.receipt?.status, reason: res.receipt?.reason_code, parser: `${result.parser_id}@${result.parser_version}`,
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    // String(e) gives "[object Object]" for plain error objects, so serialize those.
-    const detail = e instanceof Error ? e.stack ?? e.message : JSON.stringify(e);
-    console.error(JSON.stringify({ request_id, stage, error: String(detail).slice(0, 1000) }));
     const unavailable = /fetch failed|ECONNREFUSED|timeout|503|connection/i.test(msg);
     return reply(unavailable ? 503 : 500, { error: unavailable ? 'backend_unavailable' : 'internal_error' }, {
-      err_category: unavailable ? 'dependency' : 'internal', stage,
+      err_category: unavailable ? 'dependency' : 'internal',
     });
   }
 });

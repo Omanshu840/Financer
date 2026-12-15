@@ -46,9 +46,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose(): 
 }
 
 const NAV = [
-  { to: '/', icon: 'card', label: 'Home' },
+  { to: '/', icon: 'home', label: 'Home' },
   { to: '/transactions', icon: 'swap', label: 'Transactions' },
-  { to: '/analytics', icon: 'pie', label: 'Analytics' },
   { to: '/friends', icon: 'users', label: 'Friends' },
   { to: '/more', icon: 'grid', label: 'More' },
 ];
@@ -56,13 +55,13 @@ const NAV = [
 export function BottomNav({ reviewCount }: { reviewCount: number }) {
   const { parts } = useRoute();
   const current = '/' + (parts[0] ?? '');
-  const map: Record<string, string> = { '/budgets': '/more', '/accounts': '/more', '/integrations': '/more', '/settings': '/more', '/review': '/more', '/groups': '/friends', '/categories': '/analytics' };
+  const map: Record<string, string> = { '/budgets': '/more', '/accounts': '/more', '/integrations': '/more', '/settings': '/more', '/review': '/more', '/groups': '/friends', '/categories': '/', '/analytics': '/' };
   const active = map[current] ?? current;
   return (
     <nav className="nav" aria-label="Main">
       {NAV.map((n) => (
         <a key={n.to} href={`#${n.to}`} aria-current={active === n.to ? 'page' : undefined} aria-label={n.label + (n.to === '/more' && reviewCount ? `, ${reviewCount} to review` : '')}>
-          <Icon name={n.icon} size={active === n.to ? 26 : 24} />
+          <Icon name={n.icon} size={22} />
           {/* Review lives under More (and Home's bell); keep its count visible here. */}
           {n.to === '/more' && reviewCount > 0 && active !== n.to && <span className="count" aria-hidden="true">{reviewCount > 99 ? '99+' : reviewCount}</span>}
         </a>

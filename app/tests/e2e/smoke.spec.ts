@@ -5,7 +5,7 @@ async function login(page: import('@playwright/test').Page, email = 'owner@examp
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('local-dev-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Recent Transactions')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Top merchants' })).toBeVisible();
 }
 
 test('shows LOCAL badge and requires auth', async ({ page }) => {
@@ -22,16 +22,41 @@ test('wrong password is rejected', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('incorrect');
 });
 
-test('dashboard shows coverage reminder and totals', async ({ page }) => {
+test('home combines spending/income analytics with add buttons', async ({ page }) => {
   await login(page);
-  await expect(page.getByText('Based on captured transactions')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Month totals' })).toContainText('Spent');
+  await expect(page.getByText(/^Net spending ·/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible();
+  for (const k of ['Expense', 'Income', 'Refund', 'Transfer']) {
+    await expect(page.getByRole('group', { name: 'Add a transaction' }).getByRole('button', { name: k })).toBeVisible();
+  }
+  // No duplicate summary/recent sections, and no Analytics tab any more.
+  await expect(page.getByText('Recent Transactions')).toHaveCount(0);
+  await expect(page.getByRole('navigation').getByRole('link', { name: /^Analytics/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Income', exact: true }).first().click();
+  await expect(page.getByText(/^Income ·/).first()).toBeVisible();
+});
+
+test('accounts can be renamed (no "permission denied")', async ({ page }) => {
+  await login(page);
+  await page.goto('/#/accounts');
+  const name = `E2E acct ${Date.now().toString(36)}`;
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill(name);
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill(`${name} renamed`);
+  await page.getByRole('dialog').getByLabel('Type').selectOption({ label: 'Wallet' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: new RegExp(`${name} renamed`) })).toContainText('Wallet');
+  // Archive so test accounts don't pile up.
+  await page.getByRole('button', { name: new RegExp(`${name} renamed`) }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive' }).click();
 });
 
 test('manual expense entry appears in transactions', async ({ page }) => {
   await login(page);
   const name = `E2E Cafe ${Date.now()}`;
-  await page.getByRole('button', { name: 'Expense' }).first().click();
+  await page.getByRole('group', { name: 'Add a transaction' }).getByRole('button', { name: 'Expense' }).click();
   await page.getByLabel('Amount').fill('123.45');
   await page.getByLabel('Merchant name').fill(name);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -44,7 +69,7 @@ test('logout clears financial data from the page', async ({ page }) => {
   await page.goto('/#/settings');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByText('Recent Transactions')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Top merchants' })).toHaveCount(0);
   const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ft-auth')));
   expect(keys).toEqual([]);
 });
@@ -61,7 +86,7 @@ test('cached data is not refetched on tab switches or browser focus', async ({ p
   const calls: string[] = [];
   page.on('request', (r) => { if (new URL(r.url()).port === '54321' && r.method() !== 'OPTIONS') calls.push(`${r.url()} ${r.postData() ?? ''}`); });
   await nav('Home');
-  await expect(page.getByText('Recent Transactions')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Top merchants' })).toBeVisible();
   await nav('Transactions');
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
   await page.evaluate(() => {
@@ -74,7 +99,7 @@ test('cached data is not refetched on tab switches or browser focus', async ({ p
 
 test('typing in the new-transaction drawer keeps focus in the field', async ({ page }) => {
   await login(page);
-  await page.getByRole('button', { name: 'Expense' }).first().click();
+  await page.getByRole('group', { name: 'Add a transaction' }).getByRole('button', { name: 'Expense' }).click();
   const amount = page.getByLabel('Amount');
   await expect(amount).toBeFocused(); // autofocus is respected, not stolen by Close
   await amount.pressSequentially('123.45');
@@ -147,7 +172,7 @@ test('friends: a split expense shows up in the friend\'s own login', async ({ pa
 
   // Owner: create an expense and split it equally with Other.
   await page.getByRole('navigation').getByRole('link', { name: /^Home/ }).click();
-  await page.getByRole('button', { name: 'Expense' }).first().click();
+  await page.getByRole('group', { name: 'Add a transaction' }).getByRole('button', { name: 'Expense' }).click();
   await page.getByLabel('Amount').fill('600');
   await page.getByLabel('Merchant name').fill(merchant);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -224,8 +249,14 @@ test('groups: shared with every member, with suggested payments', async ({ page,
 
   // Nets: you +600, Other −500, Third −100 → 2 suggested payments to you.
   await expect(page.getByText('You get back', { exact: true })).toBeVisible();
-  const recordButtons = page.getByRole('button', { name: 'Record', exact: true });
+  // Balances and suggested payments live behind their own buttons.
+  await page.getByRole('button', { name: /^Balances/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Balances' })).toContainText('owes');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: /^Settle up/ }).click();
+  const recordButtons = page.getByRole('dialog').getByRole('button', { name: 'Record', exact: true });
   await expect(recordButtons).toHaveCount(2);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
   // Third sees the same group in their own login.
   const third = await asUser(browser, 'third@example.test');
@@ -234,10 +265,12 @@ test('groups: shared with every member, with suggested payments', async ({ page,
   await third.page.getByRole('button', { name: new RegExp(g) }).click();
   await expect(third.page.getByText('Hotel')).toBeVisible();
   await expect(third.page.getByText('Snacks')).toBeVisible();
-  await expect(third.page.getByRole('button', { name: 'Record', exact: true })).toHaveCount(2);
+  await third.page.getByRole('button', { name: /^Settle up/ }).click();
+  await expect(third.page.getByRole('dialog').getByRole('button', { name: 'Record', exact: true })).toHaveCount(2);
   await third.close();
 
+  await page.getByRole('button', { name: /^Settle up/ }).click();
   await recordButtons.first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Record payment' }).click();
-  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Settle up/ })).toContainText('1 suggested payment');
 });

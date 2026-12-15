@@ -61,7 +61,7 @@ export function iconPath(name: string | null | undefined): string {
   return (name && P[name]) || P.question!;
 }
 
-export function Icon({ name, size = 22, label, className }: { name: IconName | string; size?: number; label?: string; className?: string }) {
+export function Icon({ name, size = 20, label, className }: { name: IconName | string; size?: number; label?: string; className?: string }) {
   const d = P[name] ?? P.question!;
   return (
     <svg

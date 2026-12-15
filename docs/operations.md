@@ -3,7 +3,7 @@
 ## Production setup (once)
 1. Create a Supabase project. In Auth settings **disable sign-ups**, set Site URL / redirect URLs to `https://<user>.github.io/<repo>/`, and configure SMTP so password recovery works.
 2. Provision the owner: Auth → Users → *Add user* (email + password). Provision friends the same way: they need an account before you can add them as a friend by email (see the deployment guide, 2.4a).
-3. `supabase secrets set ALLOWED_ORIGINS=https://<user>.github.io`
+3. `npx supabase secrets set ALLOWED_ORIGINS=https://<user>.github.io --remote=<ref>`
 4. GitHub → Settings → Environments: `production` (required reviewers) with secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`; repository variables `SUPABASE_PROJECT_REF`, `SUPABASE_PUBLISHABLE_KEY` (browser-safe). Pages source: GitHub Actions.
 5. Run the **Deploy** workflow with *backend* checked (migrations → functions → smoke test → Pages).
 

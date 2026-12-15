@@ -86,7 +86,7 @@ export function Transactions({ query }: { query: URLSearchParams }) {
             <Icon name="search" size={18} />
             <input className="input" type="search" placeholder="Search merchant or notes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search transactions" />
           </div>
-          <button className="icon-btn" style={{ width: 52, height: 52, position: 'relative' }} onClick={() => setFiltersOpen(true)} aria-label={`Filters${activeCount ? `, ${activeCount} active` : ''}`}>
+          <button className="icon-btn" style={{ width: 44, height: 44, position: 'relative' }} onClick={() => setFiltersOpen(true)} aria-label={`Filters${activeCount ? `, ${activeCount} active` : ''}`}>
             <Icon name="filter" />
             {activeCount > 0 && <span className="badge" style={{ position: 'absolute', top: -2, right: -2, background: 'var(--ink)', color: '#fff' }}>{activeCount}</span>}
           </button>

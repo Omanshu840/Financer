@@ -6,7 +6,7 @@ import { hasUnsavedChanges } from './dirty';
 import { useMonthSummary } from './services/queries';
 import { Login, SetNewPassword } from './features/Login';
 import { Home } from './features/Home';
-import { Analytics, Categories } from './features/Analytics';
+import { Categories } from './features/Analytics';
 import { Transactions } from './features/Transactions';
 import { TransactionDetail } from './features/TransactionDetail';
 import { Review } from './features/Review';
@@ -43,7 +43,7 @@ function Shell() {
   switch (a) {
     case undefined: page = <Home />; break;
     case 'transactions': page = b ? <TransactionDetail id={b} key={b} /> : <Transactions query={query} key={query.toString()} />; break;
-    case 'analytics': page = <Analytics />; break;
+    case 'analytics': page = <Home />; break; // merged into Home
     case 'categories': page = <Categories query={query} />; break;
     case 'review': page = <Review />; break;
     case 'budgets': page = <Budgets />; break;

@@ -30,7 +30,7 @@ export function colorFor(userId: string | null | undefined, me?: string | null):
   return PALETTE[h % PALETTE.length]!;
 }
 
-export function Avatar({ name, color, size = 44 }: { name: string; color: string | null; size?: number }) {
+export function Avatar({ name, color, size = 36 }: { name: string; color: string | null; size?: number }) {
   const bg = color ?? '#8a8f98';
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
   return (
@@ -369,7 +369,7 @@ export function SplitEditor({ txn, existing, presetFriendId, groupId, onClose }:
         {people.map((x) => {
           const share = shareOf(x);
           return (
-            <div key={x} className="row" style={{ gridTemplateColumns: '40px 1fr auto', minHeight: 56 }}>
+            <div key={x} className="row" style={{ gridTemplateColumns: '36px 1fr auto', minHeight: 50 }}>
               <Avatar name={nameOf(x)} color={colorFor(x, me)} size={36} />
               <span>
                 <span className="row__title" style={{ display: 'block', fontSize: '0.98rem' }}>{nameOf(x)}{x === payer ? ' · paid' : ''}</span>
@@ -683,7 +683,7 @@ export function FriendDetail({ id }: { id: string }) {
             {row?.is_friend && <button className="glass-btn" onClick={() => setManaging(true)} aria-label="Friend settings"><Icon name="settings" /></button>}
           </span>
         </div>
-        <div style={{ display: 'grid', placeItems: 'center', marginTop: 4 }}><Avatar name={name} color={colorFor(id)} size={72} /></div>
+        <div style={{ display: 'grid', placeItems: 'center', marginTop: 4 }}><Avatar name={name} color={colorFor(id)} size={60} /></div>
         <p className="hero__label" style={{ marginTop: 12 }}>{net > 0n ? `${name} owes you` : net < 0n ? `You owe ${name}` : `You and ${name} are settled up`}</p>
         {net !== 0n && <div className="hero__amount"><Money minor={(net < 0n ? -net : net).toString()} currency={cur} size="xl" /></div>}
         {row && row.balances.length > 1 && (

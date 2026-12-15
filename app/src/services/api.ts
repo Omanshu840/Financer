@@ -45,7 +45,12 @@ export const api = {
     return unwrap(await supabase().from('profiles').update(rest).eq('user_id', u.user!.id).select('*').single());
   },
   async categories(): Promise<Category[]> {
-    return unwrap(await supabase().from('categories').select('*').is('archived_at', null).order('name'));
+    const load = async () => unwrap(await supabase().from('categories').select('*').is('archived_at', null).order('name')) as Category[];
+    const cats = await load();
+    if (cats.length) return cats;
+    // An account created before the database was set up has no default categories: repair once.
+    unwrap(await supabase().rpc('ensure_my_defaults'));
+    return load();
   },
   async createCategory(name: string, color: string | null, icon: string | null) {
     const { data: u } = await supabase().auth.getUser();
@@ -55,12 +60,16 @@ export const api = {
     return unwrap(await supabase().from('accounts').select('*').order('archived_at', { nullsFirst: true }).order('name'));
   },
   async saveAccount(a: Partial<Account> & { name: string }) {
-    if (a.id) {
-      const { id, ...rest } = a;
-      return unwrap(await supabase().from('accounts').update(rest).eq('id', id).select('*').single());
-    }
+    // Only these columns are writable (column-level grants); sending the whole row
+    // (id, user_id, created_at…) fails with "permission denied for table accounts".
+    const fields = {
+      name: a.name, account_type: a.account_type, institution: a.institution ?? null,
+      masked_identifier: a.masked_identifier ?? null, ...(a.currency ? { currency: a.currency } : {}),
+      ...('archived_at' in a ? { archived_at: a.archived_at ?? null } : {}),
+    };
+    if (a.id) return unwrap(await supabase().from('accounts').update(fields).eq('id', a.id).select('*').single());
     const { data: u } = await supabase().auth.getUser();
-    return unwrap(await supabase().from('accounts').insert({ ...a, user_id: u.user!.id }).select('*').single());
+    return unwrap(await supabase().from('accounts').insert({ ...fields, user_id: u.user!.id }).select('*').single());
   },
   async merchants(): Promise<Merchant[]> {
     return unwrap(await supabase().from('merchants').select('id,canonical_name,platform_type,category_hint').order('canonical_name'));
@@ -76,11 +85,13 @@ export const api = {
     return unwrap(await supabase().rpc('budget_status', { p_month_start: monthStart }));
   },
   async saveBudget(category_id: string, month_start: string, amount_minor: string, currency: string) {
+    // Only amount_minor is updatable (column grant), so update an existing budget
+    // explicitly instead of upserting every column.
+    const existing = unwrap(await supabase().from('budgets').select('id')
+      .eq('category_id', category_id).eq('month_start', month_start).eq('currency', currency).maybeSingle()) as { id: string } | null;
+    if (existing) return unwrap(await supabase().from('budgets').update({ amount_minor }).eq('id', existing.id).select('id').single());
     const { data: u } = await supabase().auth.getUser();
-    return unwrap(await supabase().from('budgets').upsert(
-      { user_id: u.user!.id, category_id, month_start, amount_minor, currency },
-      { onConflict: 'user_id,category_id,month_start,currency' },
-    ).select('id').single());
+    return unwrap(await supabase().from('budgets').insert({ user_id: u.user!.id, category_id, month_start, amount_minor, currency }).select('id').single());
   },
   async deleteBudget(id: string) {
     return unwrap(await supabase().from('budgets').delete().eq('id', id));

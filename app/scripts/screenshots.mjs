@@ -13,9 +13,9 @@ await page.goto(base);
 await page.getByLabel('Email').fill('owner@example.test');
 await page.getByLabel('Password').fill('local-dev-password');
 await page.getByRole('button', { name: 'Sign in' }).click();
-await page.getByText('Recent Transactions').waitFor();
+await page.getByRole('navigation', { name: 'Main' }).waitFor();
 await page.waitForTimeout(800);
-const routes = (process.env.ROUTES ?? 'home:/,analytics:/analytics,categories:/categories,transactions:/transactions,review:/review,budgets:/budgets,more:/more,integrations:/integrations,settings:/settings').split(',');
+const routes = (process.env.ROUTES ?? 'home:/,categories:/categories,transactions:/transactions,review:/review,budgets:/budgets,more:/more,integrations:/integrations,settings:/settings').split(',');
 for (const r of routes) {
   const [name, path] = r.split(':');
   await page.goto(base + '#' + path);

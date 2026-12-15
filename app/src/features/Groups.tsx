@@ -273,7 +273,7 @@ export function Groups() {
             <div className="stack">
               {rows.map((g) => (
                 <button key={g.id} className="tile" style={{ minHeight: 0, flexDirection: 'row', alignItems: 'center', opacity: g.archived ? 0.55 : 1 }} onClick={() => navigate(`/groups/${g.id}`)}>
-                  <span className="row__icon" style={{ width: 52, height: 52, borderRadius: 16, background: '#fff' }} aria-hidden="true"><Icon name={kindIcon(g.kind)} /></span>
+                  <span className="row__icon" style={{ width: 40, height: 40, borderRadius: 12, background: '#fff' }} aria-hidden="true"><Icon name={kindIcon(g.kind)} /></span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span className="row__title" style={{ display: 'block' }}>{g.name}</span>
                     <span className="row__sub" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -307,6 +307,7 @@ export function GroupDetail({ id }: { id: string }) {
   const [paying, setPaying] = useState<null | { from: string; to: string; amount: bigint; currency: string } | 'blank'>(null);
   const [openExpense, setOpenExpense] = useState<string | null>(null);
   const [openPayment, setOpenPayment] = useState<GroupActivityItem | null>(null);
+  const [showing, setShowing] = useState<'balances' | 'settle' | null>(null);
 
   const s = summary.data;
   const currency = s?.spend[0]?.currency ?? defaultCurrency;
@@ -365,55 +366,16 @@ export function GroupDetail({ id }: { id: string }) {
           <button className="pill" onClick={() => setEditing(true)}><Icon name="userPlus" /> Members</button>
         </div>
 
-        <section className="section" aria-labelledby="gb-title">
-          <div className="section__head"><h2 className="section__title" id="gb-title">Balances</h2></div>
-          <div className="list">
-            {s.members.map((m) => {
-              const n = BigInt(s.nets.find((x) => x.member === m.user_id && x.currency === currency)?.net ?? '0');
-              const you = m.user_id === me;
-              return (
-                <div key={m.user_id} className="row" style={{ gridTemplateColumns: '44px 1fr auto' }}>
-                  <Avatar name={nameOf(m.user_id)} color={colorFor(m.user_id, me)} />
-                  <span className="row__title">{nameOf(m.user_id)}</span>
-                  <span className="row__amount">
-                    {n === 0n ? <span className="small faint">settled up</span> : (
-                      <>
-                        <span className="tiny" style={{ display: 'block', fontWeight: 600, color: n > 0n ? 'var(--good)' : 'var(--warn)' }}>{n > 0n ? (you ? 'you get back' : 'gets back') : (you ? 'you owe' : 'owes')}</span>
-                        <Money minor={abs(n).toString()} currency={currency} size="s" />
-                      </>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {otherCurrencies.length > 0 && <p className="small faint">Balances in other currencies ({otherCurrencies.join(', ')}) are kept separately and never converted.</p>}
-        </section>
-
-        <section className="section" aria-labelledby="gs-title">
-          <div className="section__head">
-            <h2 className="section__title" id="gs-title">{s.group.simplify_debts ? 'Suggested payments' : 'Who owes whom'}</h2>
-          </div>
-          {suggestions.length === 0 ? <Empty icon="check">Everyone is settled up.</Empty> : (
-            <div className="stack">
-              {suggestions.map((t, i) => (
-                <div key={i} className="panel" style={{ padding: 12 }}>
-                  <div className="spread">
-                    <span className="row-flex" style={{ gap: 8, minWidth: 0 }}>
-                      <Avatar name={nameOf(t.from)} color={colorFor(t.from, me)} size={32} />
-                      <span style={{ minWidth: 0 }}>
-                        <b>{nameOf(t.from)}</b> {t.from === me ? 'pay' : 'pays'} <b>{nameOf(t.to)}</b>
-                        <span style={{ display: 'block' }}><Money minor={t.amount} currency={currency} size="s" /></span>
-                      </span>
-                    </span>
-                    <button className="pill" style={{ minHeight: 40, padding: '0 14px' }} onClick={() => setPaying({ ...t, currency })}>Record</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {s.group.simplify_debts && <p className="small faint">Simplified: the fewest payments that settle everyone. Turn this off in the group settings to see who owes whom directly.</p>}
-        </section>
+        <div className="grid-2 mt">
+          <button className="tile tile--compact" onClick={() => setShowing('balances')}>
+            <span className="tile__head"><span>Balances</span><span className="tile__icon"><Icon name="users" size={18} /></span></span>
+            <span className="small">{myNet > 0n ? <>You get back <b><Money minor={abs(myNet).toString()} currency={currency} size="s" /></b></> : myNet < 0n ? <>You owe <b><Money minor={abs(myNet).toString()} currency={currency} size="s" /></b></> : 'Everyone’s settled up'}</span>
+          </button>
+          <button className="tile tile--compact" onClick={() => setShowing('settle')}>
+            <span className="tile__head"><span>{s.group.simplify_debts ? 'Settle up' : 'Who owes whom'}</span><span className="tile__icon"><Icon name="check" size={18} /></span></span>
+            <span className="small">{suggestions.length === 0 ? 'Nothing to settle' : `${suggestions.length} suggested payment${suggestions.length === 1 ? '' : 's'}`}</span>
+          </button>
+        </div>
 
         <section className="section" aria-labelledby="ge-title">
           <div className="section__head"><h2 className="section__title" id="ge-title">Expenses</h2></div>
@@ -447,6 +409,54 @@ export function GroupDetail({ id }: { id: string }) {
           ))}
         </section>
       </div>
+      {showing === 'balances' && (
+        <Modal title="Balances" onClose={() => setShowing(null)}>
+          <div className="list">
+            {s.members.map((m) => {
+              const n = BigInt(s.nets.find((x) => x.member === m.user_id && x.currency === currency)?.net ?? '0');
+              const you = m.user_id === me;
+              return (
+                <div key={m.user_id} className="row" style={{ gridTemplateColumns: '36px 1fr auto' }}>
+                  <Avatar name={nameOf(m.user_id)} color={colorFor(m.user_id, me)} />
+                  <span className="row__title">{nameOf(m.user_id)}</span>
+                  <span className="row__amount">
+                    {n === 0n ? <span className="small faint">settled up</span> : (
+                      <>
+                        <span className="tiny" style={{ display: 'block', fontWeight: 600, color: n > 0n ? 'var(--good)' : 'var(--warn)' }}>{n > 0n ? (you ? 'you get back' : 'gets back') : (you ? 'you owe' : 'owes')}</span>
+                        <Money minor={abs(n).toString()} currency={currency} size="s" />
+                      </>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {otherCurrencies.length > 0 && <p className="small faint">Balances in other currencies ({otherCurrencies.join(', ')}) are kept separately and never converted.</p>}
+        </Modal>
+      )}
+      {showing === 'settle' && (
+        <Modal title={s.group.simplify_debts ? 'Suggested payments' : 'Who owes whom'} onClose={() => setShowing(null)}>
+          {suggestions.length === 0 ? <Empty icon="check">Everyone is settled up.</Empty> : (
+            <div className="stack">
+              {suggestions.map((t, i) => (
+                <div key={i} className="panel" style={{ padding: 12 }}>
+                  <div className="spread">
+                    <span className="row-flex" style={{ gap: 8, minWidth: 0 }}>
+                      <Avatar name={nameOf(t.from)} color={colorFor(t.from, me)} size={32} />
+                      <span style={{ minWidth: 0 }}>
+                        <b>{nameOf(t.from)}</b> {t.from === me ? 'pay' : 'pays'} <b>{nameOf(t.to)}</b>
+                        <span style={{ display: 'block' }}><Money minor={t.amount} currency={currency} size="s" /></span>
+                      </span>
+                    </span>
+                    <button className="pill" style={{ minHeight: 40, padding: '0 14px' }} onClick={() => { setShowing(null); setPaying({ ...t, currency }); }}>Record</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {s.group.simplify_debts && <p className="small faint">Simplified: the fewest payments that settle everyone. Turn this off in the group settings to see who owes whom directly.</p>}
+        </Modal>
+      )}
       {editing && <GroupForm summary={s} onClose={() => setEditing(false)} />}
       {adding && <SplitEditor groupId={id} onClose={() => setAdding(false)} />}
       {paying && <GroupPayment summary={s} preset={paying === 'blank' ? undefined : paying} onClose={() => setPaying(null)} />}

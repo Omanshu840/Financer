@@ -166,7 +166,7 @@ export function TransactionDetail({ id }: { id: string }) {
             <div className="field">
               <label htmlFor="d-m">Merchant</label>
               <select id="d-m" className="select" value={form.merchant_id ?? ''} onChange={set('merchant_id')}>
-                <option value="">Unresolved / custom</option>
+                <option value="">Custom name</option>
                 {merchants.map((m) => <option key={m.id} value={m.id}>{m.canonical_name}</option>)}
               </select>
               {!form.merchant_id && <input className="input" aria-label="Merchant label" placeholder="Unknown merchant" value={form.merchant_label ?? ''} onChange={set('merchant_label')} />}

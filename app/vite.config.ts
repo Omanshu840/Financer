@@ -25,8 +25,8 @@ function pwa(base: string, buildId: string, appEnv: string): Plugin {
             scope: base,
             id: base,
             display: 'standalone',
-            background_color: '#f4f5f7',
-            theme_color: '#0b2a7a',
+            background_color: '#0f3496',
+            theme_color: '#0f3496',
             icons: [
               { src: `${base}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
               { src: `${base}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },

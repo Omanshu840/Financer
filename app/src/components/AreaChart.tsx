@@ -5,7 +5,7 @@ import { pctChange } from './Money';
 export interface AreaPoint { key: string; label: string; long: string; value: bigint }
 
 const W = 400;
-const H = 210;
+const H = 170;
 const TOP = 78;
 const BOTTOM = 8;
 
