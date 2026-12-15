@@ -73,6 +73,7 @@ jobs:
           VITE_APP_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_ENABLE_PERSISTENT_CACHE: 'false'
           VITE_BUILD_ID: ${{ github.sha }}
+          VITE_SHORTCUT_ICLOUD_URL: ${{ vars.SHORTCUT_ICLOUD_URL }}
         run: pnpm --filter app build
       - run: node scripts/check-artifacts.mjs app/dist
       - uses: actions/upload-pages-artifact@v3

@@ -298,6 +298,19 @@
       "sender": "VM-DEMOCC",
       "message": "INR 500.00 spent on your card 4111 1111 1111 1234 at DEMOSTORE on 2026-03-09 10:00.",
       "expect": { "disposition": "confirmed", "sanitizedExcludes": "4111 1111", "sanitizedIncludes": "XX1234" }
+    },
+    {
+      "name": "ICICI-style debit: 3-digit masked account, merchant after the date",
+      "sender": null,
+      "senderRuleLabel": "iOS message trigger",
+      "message": "Rs. 30.00 debited from ICICI Bank Acc XX123 on 09-Mar-26 VIN*Eas Hunge. Bal Rs. XXX. If not you call XXXXX or SMS BLOCK XXXX to XXXX",
+      "expect": { "disposition": "confirmed", "kind": "expense", "amount": "3000", "precision": "date_only", "account": "123", "merchantFirst": "Eas Hunge", "merchantExcludes": ["ICICI Bank Acc XX123", "XXXX"], "flags": ["template:bank_debit_v1"] }
+    },
+    {
+      "name": "ICICI-style debit with a plain merchant after the date",
+      "sender": "JD-ICICIT-S",
+      "message": "Rs. 1,249.00 debited from ICICI Bank Acc XX987 on 08-Mar-26 AMAZON PAY INDIA. Bal Rs. XXX. If not you call XXXXX or SMS BLOCK XXXX to XXXX",
+      "expect": { "disposition": "confirmed", "kind": "expense", "amount": "124900", "account": "987", "merchantFirst": "AMAZON PAY INDIA", "merchantExcludes": ["ICICI Bank Acc XX987", "XXXX"] }
     }
   ]
 }

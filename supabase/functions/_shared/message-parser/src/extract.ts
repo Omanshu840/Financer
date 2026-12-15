@@ -119,14 +119,15 @@ export interface AccountCandidate {
 
 export function extractAccounts(text: string): AccountCandidate[] {
   const out: AccountCandidate[] = [];
-  const re = /\b(credit\s+card|debit\s+card|card|a\/c|acct|account|ac)\b(?:\s+(?:no\.?|number|ending(?:\s+with)?))?\s*(?:[Xx*]+\s?|\.{2,})?(\d{4})\b/gi;
+  // Banks mask to the last 3 or 4 digits ("A/c XX1234", "Acc XX123").
+  const re = /\b(credit\s+card|debit\s+card|card|a\/c|acct|acc|account|ac)\b(?:\s+(?:no\.?|number|ending(?:\s+with)?))?\s*(?:[Xx*]+\s?|\.{2,})?(\d{3,4})\b/gi;
   for (const m of text.matchAll(re)) {
     const label = m[1]!.toLowerCase();
     const type = label.includes('credit') ? 'credit_card' : label.includes('card') ? 'unknown' : 'bank';
     if (!out.some((a) => a.last4 === m[2])) out.push({ type, last4: m[2]! });
   }
   // Masked tokens left by sanitizer, e.g. "XX1234"
-  for (const m of text.matchAll(/\bXX(\d{4})\b/g)) {
+  for (const m of text.matchAll(/\bXX(\d{3,4})\b/g)) {
     if (!out.some((a) => a.last4 === m[1])) out.push({ type: 'unknown', last4: m[1]! });
   }
   return out;
@@ -138,14 +139,24 @@ export function extractReference(text: string): string | null {
   return m ? m[1]!.toUpperCase() : null;
 }
 
+/** Card-network / gateway prefixes on POS descriptors, e.g. "VIN*Eas Hunge", "PYU*Swiggy". */
+const DESCRIPTOR_PREFIX = /^[A-Z]{2,5}\*\s*/;
+/** Phrases that describe *your* account or bank, or masked filler, never the merchant. */
+const NOT_A_MERCHANT = /\b(bank|a\/c|acc|acct|account|card|wallet)\b|\bX{2,}\d*\b|^[X\s*]+$/i;
+
 /** Extract raw merchant/payee descriptors (unresolved; sanitized). */
 export function extractMerchantDescriptors(text: string): string[] {
   const out: string[] = [];
   const push = (s: string | undefined) => {
     if (!s) return;
-    const v = s.replace(/[.,;:]+$/, '').trim();
-    if (v.length >= 2 && v.length <= 60 && !out.includes(v)) out.push(v);
+    const v = s.replace(/[.,;:]+$/, '').trim().replace(DESCRIPTOR_PREFIX, '');
+    if (v.length < 2 || v.length > 60 || NOT_A_MERCHANT.test(v) || out.includes(v)) return;
+    out.push(v);
   };
+  // "debited from <your account> on 15-Dec-26 MERCHANT." — the payee follows the date.
+  const DATE = String.raw`\d{1,2}[-/ ](?:[A-Za-z]{3,9}|\d{1,2})[-/ ]\d{2,4}(?:,?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?`;
+  const AFTER_DATE = new RegExp(String.raw`\bon\s+${DATE}\s*[,:-]?\s+(?!(?:at|to|towards|from|via|by|for|ref|upi|info|bal|avl|avail|is|was|has)\b)([A-Za-z][A-Za-z0-9&'*@._\- ]{1,50}?)(?=\s*\.(?:\s|$)|\s+(?:Bal|Avl|Avail|Ref|UPI|If|Not|Call|SMS)\b|\s*$)`, 'i');
+  push(AFTER_DATE.exec(text)?.[1]);
   // VPA: "to VPA swiggy@icici", "to merchant@ybl"
   for (const m of text.matchAll(/\b(?:VPA\s+)?([a-z0-9._-]{2,40}@[a-z]{2,20})\b/gi)) push(m[1]!.toLowerCase());
   // "at MERCHANT on", "to MERCHANT on|via|ref|."

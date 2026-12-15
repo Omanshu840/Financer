@@ -11,9 +11,13 @@ export interface AppConfig {
   basePath: string;
   persistentCache: boolean;
   buildId: string | null;
+  /** Optional iCloud share link of the capture shortcut (opens Shortcuts → Add Shortcut). */
+  shortcutUrl: string | null;
 }
 
 export type ValidationResult = { ok: true; config: AppConfig } | { ok: false; errors: string[] };
+
+export const ICLOUD_SHORTCUT = /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}$/;
 
 const PRIVATE_HOST = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.]+\.local|host\.docker\.internal)$/i;
 
@@ -64,6 +68,12 @@ export function validateBuildEnv(env: Record<string, string | undefined>, mode?:
 
   if (appEnv === 'production' && !env.VITE_BUILD_ID) errors.push('VITE_BUILD_ID is required for production');
 
+  // Only Apple's own share-link format: it opens the Shortcuts app, nothing else.
+  const shortcutUrl = (env.VITE_SHORTCUT_ICLOUD_URL ?? '').trim() || null;
+  if (shortcutUrl && !ICLOUD_SHORTCUT.test(shortcutUrl)) {
+    errors.push('VITE_SHORTCUT_ICLOUD_URL must look like https://www.icloud.com/shortcuts/<32 hex characters>');
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
@@ -74,6 +84,7 @@ export function validateBuildEnv(env: Record<string, string | undefined>, mode?:
       basePath,
       persistentCache: pc === 'true',
       buildId: env.VITE_BUILD_ID ?? null,
+      shortcutUrl,
     },
   };
 }

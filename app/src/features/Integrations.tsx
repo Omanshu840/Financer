@@ -96,36 +96,55 @@ function NewToken({ onClose }: { onClose(): void }) {
 
 const SHORTCUT_FILE = () => `${config!.basePath}shortcuts/capture-finance-message.shortcut`;
 
+/** Name used throughout the setup guide; the deep link finds the shortcut by name. */
+const SHORTCUT_NAME = 'Capture Finance Message';
+const OPEN_IN_SHORTCUTS = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
+
 /**
- * Ready-made shortcut. Shown only when the signed file has been built and deployed
- * (scripts/build-shortcut.mjs). It contains no real values: iOS asks for the
- * endpoint, token, device ID and bank phrases while adding it.
+ * Ready-made shortcut. Two install routes, either may be configured:
+ *  - VITE_SHORTCUT_ICLOUD_URL: an iCloud share link. Tapping it opens the Shortcuts
+ *    app on an "Add Shortcut" screen (no file, no signing).
+ *  - the signed .shortcut file built by scripts/build-shortcut.mjs.
+ * Neither contains a real token: you paste the endpoint/token while adding it.
+ * "Open in Shortcuts" jumps straight to the installed shortcut to edit triggers.
  */
 function ReadyMadeShortcut() {
-  const available = useQuery({
+  const icloud = config!.shortcutUrl;
+  const file = useQuery({
     queryKey: ['shortcut-file'],
     queryFn: async () => {
       const r = await fetch(SHORTCUT_FILE(), { method: 'HEAD', cache: 'no-store' });
       // Dev servers answer unknown paths with index.html — only a real file counts.
       return r.ok && !(r.headers.get('content-type') ?? '').includes('text/html');
     },
+    enabled: !icloud,
     staleTime: Infinity,
     retry: 0,
   });
-  if (!available.data) return null;
+  const installable = !!icloud || !!file.data;
   return (
     <section className="section">
-      <div className="section__head"><h2 className="section__title">Quick setup</h2></div>
+      <div className="section__head"><h2 className="section__title">Apple Shortcut</h2></div>
       <div className="panel stack">
-        <p className="small" style={{ margin: 0 }}>Install the ready-made shortcut instead of building it yourself:</p>
-        <ol className="steps">
-          <li><div><b>Create a token</b> above and keep the screen open.</div></li>
-          <li><div>Tap <b>Add the shortcut</b>, open the file and choose <b>Add Shortcut</b>. iOS asks four questions: paste the <b>Endpoint</b> and <b>Token</b> from this screen, the <b>Device ID</b>, and your <b>bank phrases</b> separated by <code>|</code>.</div></li>
-          <li><div>Open the shortcut and add one <b>Message</b> trigger per phrase (“Message contains …”). Turn <b>Confirm Before Run</b> off.</div></li>
-          <li><div>Tap the shortcut, paste a sample alert, and check it appears here.</div></li>
-        </ol>
-        <a className="pill pill--dark" href={SHORTCUT_FILE()} download="Capture Finance Message.shortcut"><Icon name="download" /> Add the shortcut</a>
-        <p className="tiny faint" style={{ margin: 0 }}>The file contains no token or personal data. After adding it, your copy contains your token, so never share it.</p>
+        {installable ? (
+          <>
+            <ol className="steps">
+              <li><div><b>Create a token</b> above and keep this screen open.</div></li>
+              <li><div>Tap <b>Get the shortcut</b>. The Shortcuts app opens. Tap <b>Add Shortcut</b>, and when asked, paste the <b>Endpoint</b> and <b>Token</b> from this screen{icloud ? '' : ', the Device ID and your bank phrases separated by |'}.</div></li>
+              <li><div>Tap <b>Open in Shortcuts</b> below, then add one <b>Message</b> trigger per bank phrase (“Message contains …”), with <b>Confirm Before Run</b> off.</div></li>
+              <li><div>Run the shortcut once with a sample alert and check it appears under “Last delivery”.</div></li>
+            </ol>
+            {icloud
+              ? <a className="pill pill--dark" href={icloud} target="_blank" rel="noopener noreferrer"><Icon name="download" /> Get the shortcut</a>
+              : <a className="pill pill--dark" href={SHORTCUT_FILE()} download={`${SHORTCUT_NAME}.shortcut`}><Icon name="download" /> Get the shortcut</a>}
+          </>
+        ) : (
+          <p className="small" style={{ margin: 0 }}>Build the shortcut with the steps below, then use this button to jump back to it.</p>
+        )}
+        <a className="pill" href={OPEN_IN_SHORTCUTS}><Icon name="phone" /> Open in Shortcuts</a>
+        <p className="tiny faint" style={{ margin: 0 }}>
+          “Open in Shortcuts” works on an iPhone where a shortcut named “{SHORTCUT_NAME}” exists. Once your token is in it, your copy is private: never share it.
+        </p>
       </div>
     </section>
   );

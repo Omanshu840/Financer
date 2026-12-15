@@ -12,6 +12,8 @@ interface Expect {
   confidence?: string;
   account?: string;
   merchantIncludes?: string;
+  merchantFirst?: string;
+  merchantExcludes?: string[];
   hasReference?: boolean;
   occurredAt?: string;
   reasons?: string[];
@@ -50,6 +52,8 @@ describe('synthetic message fixtures', () => {
       if (e.confidence) expect(r.confidence_level).toBe(e.confidence);
       if (e.account) expect(r.account_candidates.map((a) => a.last4)).toContain(e.account);
       if (e.merchantIncludes) expect(r.merchant_candidates).toContain(e.merchantIncludes);
+      if (e.merchantFirst) expect(r.merchant_candidates[0]).toBe(e.merchantFirst);
+      for (const x of e.merchantExcludes ?? []) expect(r.merchant_candidates).not.toContain(x);
       if (e.hasReference) expect(r.reference_hash).toMatch(/^[0-9a-f]{64}$/);
       if (e.occurredAt) expect(r.occurred_at).toBe(e.occurredAt);
       for (const reason of e.reasons ?? []) expect(r.review_reasons).toContain(reason);

@@ -55,6 +55,13 @@ describe('accounts created from SMS', () => {
   });
 });
 
+describe('Dineout category', () => {
+  it('exists for existing users, exactly once', async () => {
+    const rows = ok(await owner.from('categories').select('name, icon').ilike('name', 'dineout').is('archived_at', null)) as any[];
+    expect(rows).toEqual([{ name: 'Dineout', icon: 'coffee' }]);
+  });
+});
+
 describe('missing defaults', () => {
   const email = `repair-${Date.now()}@example.test`;
   const admin = createClient(st.API_URL, SECRET_KEY, { auth: { persistSession: false } });
@@ -74,10 +81,11 @@ describe('missing defaults', () => {
     ok(await u.rpc('ensure_my_defaults'));
     const cats = ok(await u.from('categories').select('name')) as any[];
     expect(cats.map((c) => c.name)).toContain('Uncategorized');
-    expect(cats).toHaveLength(8);
+    expect(cats.map((c) => c.name)).toContain('Dineout');
+    expect(cats).toHaveLength(9);
     expect(ok(await u.from('profiles').select('display_name').single())).toMatchObject({ display_name: email.split('@')[0] });
     // Idempotent: a second call adds nothing.
     ok(await u.rpc('ensure_my_defaults'));
-    expect(ok(await u.from('categories').select('id'))).toHaveLength(8);
+    expect(ok(await u.from('categories').select('id'))).toHaveLength(9);
   });
 });

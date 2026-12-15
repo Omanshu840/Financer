@@ -18,7 +18,7 @@ import {
 import { sha256Hex } from './hash.ts';
 
 export const PARSER_ID = 'in-sms-generic';
-export const PARSER_VERSION = '1.0.0';
+export const PARSER_VERSION = '1.1.0'; // 1.1: "Acc" label, 3-digit masks, merchant after the date
 export const SUPPORTED_PARSER_VERSIONS = [PARSER_VERSION] as const;
 
 export type EventKind = 'expense' | 'income' | 'refund' | 'transfer';
@@ -118,7 +118,7 @@ const TEMPLATES: Template[] = [
     id: 'bank_debit_v1',
     kind: 'expense',
     re: new RegExp(
-      String.raw`${CUR}\s+(?:has\s+been\s+|is\s+|was\s+)?debited\s+(?:from|to)\s+(?:your\s+)?(?:[A-Za-z]+\s+bank\s+)?(?:a\/c|acct|account|ac)\b|\b(?:a\/c|acct|account|ac)\s+(?:no\.?\s*)?[Xx*]*\d{3,4}\s+(?:is\s+|has\s+been\s+)?debited\s+(?:for|by|with)\s+${CUR}`,
+      String.raw`${CUR}\s+(?:has\s+been\s+|is\s+|was\s+)?debited\s+(?:from|to)\s+(?:your\s+)?(?:[A-Za-z]+\s+bank\s+)?(?:a\/c|acct|acc|account|ac)\b|\b(?:a\/c|acct|acc|account|ac)\s+(?:no\.?\s*)?[Xx*]*\d{3,4}\s+(?:is\s+|has\s+been\s+)?debited\s+(?:for|by|with)\s+${CUR}`,
       'i',
     ),
   },
@@ -139,7 +139,7 @@ const TEMPLATES: Template[] = [
     id: 'bank_credit_v1',
     kind: 'income',
     re: new RegExp(
-      String.raw`${CUR}\s+(?:has\s+been\s+|is\s+)?credited\s+to\s+(?:your\s+)?(?:[A-Za-z]+\s+bank\s+)?(?:a\/c|acct|account|ac)\b|\b(?:a\/c|acct|account|ac)\s+(?:no\.?\s*)?[Xx*]*\d{3,4}\s+(?:is\s+|has\s+been\s+)?credited\s+(?:with|by|for)\s+${CUR}`,
+      String.raw`${CUR}\s+(?:has\s+been\s+|is\s+)?credited\s+to\s+(?:your\s+)?(?:[A-Za-z]+\s+bank\s+)?(?:a\/c|acct|acc|account|ac)\b|\b(?:a\/c|acct|acc|account|ac)\s+(?:no\.?\s*)?[Xx*]*\d{3,4}\s+(?:is\s+|has\s+been\s+)?credited\s+(?:with|by|for)\s+${CUR}`,
       'i',
     ),
   },
@@ -269,7 +269,7 @@ export async function parseMessage(input: ParseInput): Promise<ParseResult> {
     else if (sig.credit && !sig.debit) kind = sig.salary ? 'income' : null;
     else if (sig.debit && sig.credit) {
       // "debited from your a/c ... credited to <payee>" — our side is the debit.
-      kind = /\bdebited\s+from\s+(?:your\s+)?(?:a\/c|acct|account|ac)\b/i.test(normalized) ? 'expense' : null;
+      kind = /\bdebited\s+from\s+(?:your\s+)?(?:a\/c|acct|acc|account|ac)\b/i.test(normalized) ? 'expense' : null;
       if (!kind) reasons.push('contradictory_direction');
     }
   }

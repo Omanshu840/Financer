@@ -39,8 +39,8 @@
 html, body { margin: 0; padding: 0; }
 /* 15px base: closer to native iOS density than the browser's 16px. */
 html { font-size: 15px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--page); }
-/* Phones: the area behind the status bar (and any overscroll) takes the page colour. Keep it the hero's blue so no light haze shows at the top. */
-@media (max-width: 519px) { html, body { background: var(--hero-top); overscroll-behavior-y: none; } }
+/* Phones: no rubber-band overscroll revealing the page colour above the header. */
+@media (max-width: 519px) { html, body { background: var(--sheet); overscroll-behavior-y: none; } }
 body {
   font-family: var(--font);
   color: var(--ink);
@@ -66,10 +66,6 @@ a { color: inherit; }
   background: var(--sheet);
   overflow-x: clip;
   padding-bottom: calc(var(--nav-h) + var(--safe-b) + 16px);
-}
-/* Phones: a solid band behind the status bar (white status text stays readable on every page). */
-@media (max-width: 519px) {
-  .app::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--hero-top); z-index: 35; pointer-events: none; }
 }
 @media (min-width: 520px) {
   .app { margin: 24px auto; min-height: calc(100dvh - 48px); border-radius: 44px; box-shadow: 0 30px 80px rgba(10, 20, 60, 0.18); }

@@ -12,6 +12,17 @@ const errs = (env: Record<string, string>, mode?: string) => {
 
 describe('frontend configuration contract', () => {
   it('accepts a valid production config', () => expect(validateBuildEnv(ok, 'production').ok).toBe(true));
+  it('accepts an optional iCloud shortcut link and rejects anything else', () => {
+    const link = 'https://www.icloud.com/shortcuts/06ef14c1e86d497d9175231764fcc95e';
+    const r = validateBuildEnv({ ...ok, VITE_SHORTCUT_ICLOUD_URL: link }, 'production');
+    expect(r.ok && r.config.shortcutUrl).toBe(link);
+    const none = validateBuildEnv({ ...ok, VITE_SHORTCUT_ICLOUD_URL: '' }, 'production');
+    expect(none.ok && none.config.shortcutUrl).toBeNull();
+    for (const bad of ['http://www.icloud.com/shortcuts/06ef14c1e86d497d9175231764fcc95e', 'https://evil.example/shortcuts/06ef14c1e86d497d9175231764fcc95e',
+      'javascript:alert(1)', 'https://www.icloud.com/shortcuts/abc']) {
+      expect(errs({ ...ok, VITE_SHORTCUT_ICLOUD_URL: bad })).toMatch(/VITE_SHORTCUT_ICLOUD_URL/);
+    }
+  });
   it('rejects production builds pointing at localhost / private hosts', () => {
     for (const host of ['http://127.0.0.1:54321', 'https://localhost', 'https://192.168.1.5', 'https://10.0.0.2', 'https://mac.local']) {
       expect(errs({ ...ok, VITE_SUPABASE_URL: host }, 'production')).toMatch(/localhost|HTTPS/);

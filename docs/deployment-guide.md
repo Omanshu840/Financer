@@ -90,7 +90,7 @@ The repository will be public. Check two things:
 
 ### 1.3 Build the ready-made Shortcut (optional, needs a Mac)
 
-The app can offer a one-tap **Add the shortcut** button. The file must be signed by Apple, which needs a Mac **signed in to iCloud**:
+The app can offer a one-tap **Get the shortcut** button. The easiest way is an iCloud link made on your iPhone (see Part 6, "One-tap install with an iCloud link"); no Mac needed. Alternatively, a downloadable file, which must be signed by Apple on a Mac **signed in to iCloud**:
 
 ```sh
 node scripts/build-shortcut.mjs
@@ -343,13 +343,34 @@ You only need to build it once. Set aside about 30 minutes, and keep the Finance
 
 ---
 
-### Quick setup: install the ready-made shortcut
+### One-tap install with an iCloud link (recommended)
 
-If the app's **More → SMS capture** screen shows a **Quick setup** section with an **Add the shortcut** button, use it. You skip building Steps 3–8 by hand.
+The **More → SMS capture** screen has an **Apple Shortcut** section with two buttons:
+
+- **Get the shortcut** opens the Shortcuts app on an **Add Shortcut** screen, the way shortcut gallery sites do it. It appears only once you've set up the link below.
+- **Open in Shortcuts** jumps straight to your installed shortcut, named exactly **Capture Finance Message**, so you can add or edit its triggers.
+
+**Create the link once (on your iPhone)**
+
+> **⚠ An iCloud link is public:** anyone with the link can download that shortcut, and Apple keeps a copy. The shared copy must **not** contain your real token.
+
+1. Build and test your shortcut first, following this part of the guide.
+2. In Shortcuts, long-press it → **Duplicate**. Open the copy, and in the Text action that holds your token, replace the token with `PASTE-YOUR-TOKEN-HERE`. You can leave the Endpoint as it is, since it isn't secret. Rename the copy to **Capture Finance Message (share)**.
+3. Optional: if your Shortcuts version offers **Import Questions** (in the shortcut's details/setup), add one for the token Text action. People adding the shortcut are then asked for their token. Without it, they edit that Text action after adding.
+4. Long-press the copy → **Share** → **Copy iCloud Link**. It looks like `https://www.icloud.com/shortcuts/` followed by 32 letters and digits.
+5. Open the link in a browser and check that the token field shows the placeholder and not your token. **If your token ever ends up in a shared link, revoke that token in the app straight away.** Revoking stops it working immediately.
+6. In the repository on GitHub, open **Settings → Secrets and variables → Actions → Variables → New repository variable**. Set the name to `SHORTCUT_ICLOUD_URL` and the value to the full iCloud link. This is a repository variable, not a secret; the deploy workflow passes it into the frontend build.
+7. Run **Deploy** (backend unticked). The **Get the shortcut** button now appears.
+
+**Using it (you or a friend with an account):** create a token on the SMS capture screen, tap **Get the shortcut** → **Add Shortcut**, put the token in (via the question or the Text action), then tap **Open in Shortcuts** and add the Message triggers.
+
+### Quick setup: install the ready-made shortcut file
+
+If you haven't set up an iCloud link, but a signed `.shortcut` file was built and deployed (see 1.3), **Get the shortcut** downloads that file instead. You skip building Steps 3–8 by hand.
 
 1. **Get a token** as in [Step 0](#step-0--get-your-token-from-the-app) and keep that screen open.
 2. **Choose your bank phrases** as in [Step 1](#step-1--choose-your-bank-phrases).
-3. Tap **Add the shortcut**. Safari downloads `Capture Finance Message.shortcut`. Tap it (or open it from **Files → Downloads**) and choose **Add Shortcut**.
+3. Tap **Get the shortcut**. Safari downloads `Capture Finance Message.shortcut`. Tap it (or open it from **Files → Downloads**) and choose **Add Shortcut**.
 4. iOS asks four questions. Answer them:
 
    | Question | What to enter |
@@ -372,7 +393,8 @@ The rest of this part explains how to build the same shortcut by hand. It's also
 
 ### In this part
 
-- [Quick setup: install the ready-made shortcut](#quick-setup-install-the-ready-made-shortcut)
+- [One-tap install with an iCloud link](#one-tap-install-with-an-icloud-link-recommended)
+- [Quick setup: install the ready-made shortcut file](#quick-setup-install-the-ready-made-shortcut-file)
 - [Before you start: how the Shortcuts editor works](#before-you-start-how-the-shortcuts-editor-works)
 - [Step 0 — Get your token from the app](#step-0--get-your-token-from-the-app)
 - [Step 1 — Choose your bank phrases](#step-1--choose-your-bank-phrases)
